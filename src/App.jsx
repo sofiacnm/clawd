@@ -42,8 +42,13 @@ const steps = [
   { type: "dialogue", scene: "platform", char: "point", text: "You've arrived just in time." },
   { type: "portrait", image: boardingImage, text: "The name is Clawd, welcome." },
   { type: "dialogue", scene: "train", char: "point", text: "I am taking you inside the black box of AI.", transition: true },
-  { type: "dialogue", scene: "train", char: "shrug", text: "If you could guess, what do you think is inside the black box?" },
-  { type: "input", scene: "train", char: "neutral", placeholder: "Type your guess..." },
+  {
+    type: "input",
+    scene: "train",
+    char: "shrug",
+    text: "If you could guess, what do you think is inside the black box?",
+    placeholder: "Type your guess...",
+  },
   { type: "dialogue", scene: "train", char: "point", text: "Thank you!" },
   {
     type: "choice",
@@ -54,16 +59,16 @@ const steps = [
   },
   { type: "input", scene: "train", char: "neutral", placeholder: "What would you like to know?" },
   { type: "dialogue", scene: "train", char: "point", text: "Thank you!" },
-  { type: "yesno", scene: "train", char: "shrug", text: "Before we arrive may I show you where you could change?" },
+  { type: "yesno", scene: "train", char: "shrug", text: "Before we arrive do you want to make an avatar?" },
 ];
 
 const IDX = {
-  GUESS_INPUT: 4,
-  THANK_YOU_1: 5,
-  CHOICE: 6,
-  OTHER_INPUT: 7,
-  THANK_YOU_2: 8,
-  YESNO: 9,
+  GUESS_INPUT: 3,
+  THANK_YOU_1: 4,
+  CHOICE: 5,
+  OTHER_INPUT: 6,
+  THANK_YOU_2: 7,
+  YESNO: 8,
 };
 
 function PannableScene({ sceneName, charPose }) {
@@ -217,6 +222,7 @@ function WorldScreen({ onRestart, onFinishTrain }) {
     overlay = (
       <InputBox
         key={cur}
+        text={step.text}
         placeholder={step.placeholder}
         onSubmit={(value) => {
           if (cur === IDX.GUESS_INPUT) {
@@ -282,7 +288,7 @@ function PortraitBeat({ image, text, onAdvance }) {
       <div className="ui-layer">
         <div className="box dialogue-box">
           <p>{display}</p>
-          <div className="advance-indicator">&#9660;</div>
+          <div className="advance-indicator">&#9658;</div>
         </div>
       </div>
     </div>

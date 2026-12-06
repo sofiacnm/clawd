@@ -12,10 +12,17 @@ import accDetective from "./assets/accessories/detective.png";
 import accWatch from "./assets/accessories/watch.png";
 import accPipe from "./assets/accessories/pipe.png";
 import accRocket from "./assets/accessories/rocket.png";
-import accRope from "./assets/accessories/rope.png";
+import accChef from "./assets/accessories/chef.png";
 import accGlasses from "./assets/accessories/glasses.png";
 import accShades from "./assets/accessories/shades.png";
-import { useTypewriter, DialogueBox, InputBox, ChoiceBox, RainOverlay } from "./ui";
+import equippedConductor from "./assets/accessories-equipped/conductor.png";
+import equippedCowboy from "./assets/accessories-equipped/cowboy.png";
+import equippedDetective from "./assets/accessories-equipped/detective.png";
+import equippedPipe from "./assets/accessories-equipped/pipe.png";
+import equippedChef from "./assets/accessories-equipped/chef.png";
+import equippedGlasses from "./assets/accessories-equipped/glasses.png";
+import equippedShades from "./assets/accessories-equipped/shades.png";
+import { useTypewriter, DialogueBox, InputBox, ChoiceBox, RainOverlay, useSpeechToText, MicButton } from "./ui";
 import { logResponse } from "./sheets";
 
 const ACCESSORY_IMAGES = {
@@ -25,9 +32,22 @@ const ACCESSORY_IMAGES = {
   watch: accWatch,
   pipe: accPipe,
   rocket: accRocket,
-  lasso: accRope,
+  chef: accChef,
   glasses: accGlasses,
   shades: accShades,
+};
+
+// Bespoke "equipped" illustrations for the Character Choice preview — only
+// accessories with a distinct held/worn pose get one; watch and rocket keep
+// the plain icon-overlay look from BlankClawd.
+const EQUIPPED_IMAGES = {
+  conductor: equippedConductor,
+  cowboy: equippedCowboy,
+  fedora: equippedDetective,
+  pipe: equippedPipe,
+  chef: equippedChef,
+  glasses: equippedGlasses,
+  shades: equippedShades,
 };
 
 const CORRECT_CODE = "1234";
@@ -39,7 +59,6 @@ const HOTSPOTS = [
   { id: "fedora", x: 40, y: 30, w: 9, h: 14 },
   { id: "rocket", x: 69, y: 30, w: 8, h: 14 },
   { id: "pipe", x: 48, y: 52, w: 10, h: 9 },
-  { id: "lasso", x: 61, y: 64, w: 9, h: 9 },
 ];
 
 const ACCESSORIES = [
@@ -49,7 +68,7 @@ const ACCESSORIES = [
   { id: "watch", label: "Watch" },
   { id: "pipe", label: "Pipe" },
   { id: "rocket", label: "Rocket" },
-  { id: "lasso", label: "Lasso" },
+  { id: "chef", label: "Chef Hat" },
   { id: "glasses", label: "Glasses" },
   { id: "shades", label: "Pixel Shades" },
 ];
@@ -120,10 +139,15 @@ function QuartersScene({ onPick }) {
 }
 
 function CharacterChoiceScene({ accessory, onPickAccessory, onContinue }) {
+  const equippedSrc = EQUIPPED_IMAGES[accessory];
   return (
     <section className="screen choice-scene">
       <div className="choice-stage">
-        <BlankClawd accessory={accessory} size={200} />
+        {equippedSrc ? (
+          <img className="equipped-portrait" src={equippedSrc} alt="" draggable={false} />
+        ) : (
+          <BlankClawd accessory={accessory} size={200} />
+        )}
       </div>
       <div className="accessory-grid">
         {ACCESSORIES.map((a) => (
@@ -165,6 +189,7 @@ function ShowTicketScene({ onCorrect }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState(false);
   const inputRef = useRef(null);
+  const { listening, toggle, supported } = useSpeechToText(setValue);
 
   const submit = () => {
     if (value.trim() === CORRECT_CODE) {
@@ -179,20 +204,23 @@ function ShowTicketScene({ onCorrect }) {
     <section className="screen ticket-scene">
       <img className="ticket-art ticket-art-static" src={ticketImage} alt="VIP ticket" />
       <p className="ticket-prompt">Show your ticket at the door and enter the code you were given.</p>
-      <div className={`box input-box code-box${error ? " shake" : ""}`}>
-        <input
-          ref={inputRef}
-          type="text"
-          inputMode="numeric"
-          value={value}
-          placeholder="Enter code..."
-          maxLength={8}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") submit();
-          }}
-        />
-        <button className="pixel-btn" onClick={submit}>[SUBMIT]</button>
+      <div className={`box code-box${error ? " shake" : ""}`}>
+        <div className="input-row">
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            value={value}
+            placeholder="Enter code..."
+            maxLength={8}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") submit();
+            }}
+          />
+          <MicButton listening={listening} onClick={toggle} supported={supported} />
+          <button className="pixel-btn" onClick={submit}>[SUBMIT]</button>
+        </div>
       </div>
       {error && <p className="code-error">That's not it &mdash; try again.</p>}
     </section>
@@ -293,7 +321,7 @@ function ClassroomScene({ onDone }) {
   );
 }
 
-function ThankYouScene({ onRestart }) {
+function ThankYouScene({ accessory, onRestart }) {
   const lines = ["Thanks!", "See you next time."];
   const [idx, setIdx] = useState(0);
   const [display, done, skip] = useTypewriter(lines[idx]);
@@ -309,6 +337,7 @@ function ThankYouScene({ onRestart }) {
   return (
     <section className="screen end-scene" onClick={() => !done && skip()}>
       <RainOverlay count={30} />
+      <BlankClawd accessory={accessory} size={140} />
       <p className="end-text">{display}</p>
       {done && idx === lines.length - 1 && (
         <button className="btn-start play-again-btn" onClick={onRestart}>
@@ -354,7 +383,7 @@ export default function Journey({ skipCustomization, onRestart }) {
       )}
       {stage === "swirl" && <SwirlTransition onDone={() => setStage("classroom")} />}
       {stage === "classroom" && <ClassroomScene onDone={() => setStage("end")} />}
-      {stage === "end" && <ThankYouScene onRestart={onRestart} />}
+      {stage === "end" && <ThankYouScene accessory={accessory} onRestart={onRestart} />}
     </>
   );
 }

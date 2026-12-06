@@ -42,14 +42,80 @@ export function DialogueBox({ text, onAdvance }) {
       }}
     >
       <p>{display}</p>
-      <div className="advance-indicator">&#9660;</div>
+      <div className="advance-indicator">&#9658;</div>
     </div>
   );
 }
 
-export function InputBox({ placeholder, onSubmit }) {
+export function useSpeechToText(onTranscript) {
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
+  const supported =
+    typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  const toggle = () => {
+    if (!supported) return;
+    if (listening) {
+      recognitionRef.current && recognitionRef.current.stop();
+      return;
+    }
+    const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognitionImpl();
+    recognition.lang = "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onresult = (e) => {
+      const transcript = Array.from(e.results)
+        .map((r) => r[0].transcript)
+        .join("");
+      onTranscript(transcript);
+    };
+    recognition.onend = () => setListening(false);
+    recognition.onerror = () => setListening(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+    setListening(true);
+  };
+
+  useEffect(() => {
+    return () => recognitionRef.current && recognitionRef.current.stop();
+  }, []);
+
+  return { listening, toggle, supported };
+}
+
+export function MicButton({ listening, onClick, supported }) {
+  if (!supported) return null;
+  return (
+    <button
+      type="button"
+      className={`mic-btn${listening ? " listening" : ""}`}
+      onClick={onClick}
+      aria-label={listening ? "Stop recording" : "Speak your answer"}
+    >
+      {listening ? (
+        <span className="mic-wave">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+      ) : (
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"
+          />
+        </svg>
+      )}
+    </button>
+  );
+}
+
+export function InputBox({ text, placeholder, onSubmit }) {
   const [value, setValue] = useState("");
   const inputRef = useRef(null);
+  const { listening, toggle, supported } = useSpeechToText(setValue);
 
   useEffect(() => {
     const t = setTimeout(() => inputRef.current && inputRef.current.focus(), 50);
@@ -66,18 +132,22 @@ export function InputBox({ placeholder, onSubmit }) {
 
   return (
     <div className="box input-box">
-      <input
-        ref={inputRef}
-        type="text"
-        value={value}
-        placeholder={placeholder}
-        maxLength={120}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") submit();
-        }}
-      />
-      <button className="pixel-btn" onClick={submit}>[SUBMIT]</button>
+      {text && <p className="input-prompt">{text}</p>}
+      <div className="input-row">
+        <input
+          ref={inputRef}
+          type="text"
+          value={value}
+          placeholder={placeholder}
+          maxLength={120}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submit();
+          }}
+        />
+        <MicButton listening={listening} onClick={toggle} supported={supported} />
+        <button className="pixel-btn" onClick={submit}>[SUBMIT]</button>
+      </div>
     </div>
   );
 }

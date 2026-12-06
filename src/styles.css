@@ -305,26 +305,33 @@ input:focus-visible {
   color: var(--orange);
   font-size: 14px;
   margin-top: 4px;
-  animation: bob 1s ease-in-out infinite;
+  animation: nudge 1s ease-in-out infinite;
 }
 
-@keyframes bob {
+@keyframes nudge {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateX(0);
   }
   50% {
-    transform: translateY(4px);
+    transform: translateX(4px);
   }
 }
 
-.input-box {
+.input-prompt {
+  margin: 0 0 14px;
+  font-family: var(--font-body);
+  font-size: clamp(16px, 4vw, 20px);
+  color: #fff;
+}
+
+.input-row {
   display: flex;
   gap: 10px;
   align-items: center;
 }
 
-.input-box input {
+.input-row input {
   flex: 1;
   min-width: 0;
   background: #000;
@@ -337,8 +344,68 @@ input:focus-visible {
   outline: none;
 }
 
-.input-box input:focus {
+.input-row input:focus {
   border-color: var(--orange);
+}
+
+.mic-btn {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #000;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.mic-btn.listening {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #111;
+}
+
+.mic-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 18px;
+}
+
+.mic-wave i {
+  display: block;
+  width: 3px;
+  height: 6px;
+  background: #111;
+  border-radius: 1px;
+  animation: mic-sound 0.8s ease-in-out infinite;
+}
+
+.mic-wave i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.mic-wave i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.mic-wave i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+@keyframes mic-sound {
+  0%,
+  100% {
+    height: 6px;
+  }
+  50% {
+    height: 16px;
+  }
 }
 
 .pixel-btn {
@@ -549,7 +616,8 @@ input:focus-visible {
 }
 
 .char-accessory.acc-cowboy,
-.char-accessory.acc-fedora {
+.char-accessory.acc-fedora,
+.char-accessory.acc-chef {
   top: -26%;
   left: 50%;
   width: 70%;
@@ -589,12 +657,6 @@ input:focus-visible {
   width: 34%;
 }
 
-.char-accessory.acc-lasso {
-  top: 46%;
-  left: 64%;
-  width: 38%;
-}
-
 /* ---------- Character choice (4.5) ---------- */
 .choice-scene,
 .confirm-scene {
@@ -612,6 +674,15 @@ input:focus-visible {
   align-items: center;
   justify-content: center;
   height: 28vh;
+}
+
+.equipped-portrait {
+  width: min(60vw, 240px);
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
+  animation: char-bounce 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45));
 }
 
 .accessory-grid {
