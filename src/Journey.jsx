@@ -146,26 +146,115 @@ function AvatarDisplay({ accessory, size = 180, className = "" }) {
 
 function QuartersScene({ onPick }) {
   const [introVisible, setIntroVisible] = useState(true);
+  const [hintVisible, setHintVisible] = useState(true);
+  const viewportRef = useRef(null);
+  const layerRef = useRef(null);
+  const bgRef = useRef(null);
+  const panRef = useRef(0);
+  const minPanRef = useRef(0);
+  const dragRef = useRef(null);
+
   useEffect(() => {
     const t = setTimeout(() => setIntroVisible(false), 3800);
     return () => clearTimeout(t);
   }, []);
 
+  const applyTransform = () => {
+    if (layerRef.current) {
+      layerRef.current.style.transform = `translateX(${panRef.current}px)`;
+    }
+  };
+
+  // Centers the view on the middle of the room on load — dragging either
+  // direction reveals the rest of the panorama.
+  const centerView = () => {
+    const vp = viewportRef.current;
+    const bg = bgRef.current;
+    if (!vp || !bg || !bg.offsetWidth) return;
+    const vw = vp.clientWidth;
+    const bw = bg.offsetWidth;
+    minPanRef.current = Math.min(0, vw - bw);
+    panRef.current = Math.min(0, Math.max(minPanRef.current, (vw - bw) / 2));
+    applyTransform();
+  };
+
+  const clampPan = () => {
+    const vp = viewportRef.current;
+    const bg = bgRef.current;
+    if (!vp || !bg || !bg.offsetWidth) return;
+    minPanRef.current = Math.min(0, vp.clientWidth - bg.offsetWidth);
+    panRef.current = Math.min(0, Math.max(minPanRef.current, panRef.current));
+    applyTransform();
+  };
+
+  useEffect(() => {
+    centerView();
+    window.addEventListener("resize", clampPan);
+    return () => window.removeEventListener("resize", clampPan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Only claims the pointer once the drag has moved a few pixels, so a tap
+  // on a hotspot still fires its click instead of being swallowed as a pan.
+  const DRAG_THRESHOLD = 6;
+
+  const onPointerDown = (e) => {
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startPan: panRef.current,
+      dragging: false,
+    };
+  };
+  const onPointerMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.dragging) {
+      if (Math.abs(dx) < DRAG_THRESHOLD) return;
+      drag.dragging = true;
+      viewportRef.current.setPointerCapture(drag.pointerId);
+      setHintVisible(false);
+    }
+    panRef.current = Math.min(0, Math.max(minPanRef.current, drag.startPan + dx));
+    applyTransform();
+  };
+  const endDrag = () => {
+    dragRef.current = null;
+  };
+
   return (
     <section className="screen quarters-scene">
-      <div className="quarters-stage">
-        <img className="quarters-bg" src={quartersBg} alt="" draggable={false} />
-        {HOTSPOTS.map((h) => (
-          <button
-            key={h.id}
-            className="hotspot"
-            style={{ left: `${h.x}%`, top: `${h.y}%`, width: `${h.w}%`, height: `${h.h}%` }}
-            onClick={() => onPick(h.id)}
-            aria-label={h.id}
-          >
-            <span className="hotspot-glow" />
-          </button>
-        ))}
+      <div
+        className="quarters-viewport"
+        ref={viewportRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <div className="quarters-layer" ref={layerRef}>
+          <img
+            ref={bgRef}
+            className="quarters-bg"
+            src={quartersBg}
+            alt=""
+            draggable={false}
+            onLoad={centerView}
+          />
+          {HOTSPOTS.map((h) => (
+            <button
+              key={h.id}
+              className="hotspot"
+              style={{ left: `${h.x}%`, top: `${h.y}%`, width: `${h.w}%`, height: `${h.h}%` }}
+              onClick={() => onPick(h.id)}
+              aria-label={h.id}
+            >
+              <span className="hotspot-glow" />
+            </button>
+          ))}
+        </div>
+        {hintVisible && <div className="drag-hint">&#8596; DRAG TO LOOK AROUND</div>}
       </div>
       <div className={`box dialogue-box intro-note${introVisible ? "" : " faded"}`}>
         <p>Here you can make your own Clawd avatar. Tap something in color to try it on.</p>

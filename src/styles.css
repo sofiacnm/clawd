@@ -513,24 +513,33 @@ input:focus-visible {
 
 /* ---------- Private quarters ---------- */
 .quarters-scene {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   background: #000;
 }
 
-.quarters-stage {
-  position: relative;
-  width: min(100vw, calc(100dvh * 1376 / 768));
-  height: min(100dvh, calc(100vw * 768 / 1376));
-  margin: auto;
+.quarters-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.quarters-viewport:active {
+  cursor: grabbing;
+}
+
+.quarters-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  will-change: transform;
 }
 
 .quarters-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+  display: block;
   height: 100%;
+  width: auto;
   image-rendering: pixelated;
   pointer-events: none;
   user-select: none;
