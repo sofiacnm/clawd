@@ -146,7 +146,7 @@ export function InputBox({ text, placeholder, onSubmit }) {
           }}
         />
         <MicButton listening={listening} onClick={toggle} supported={supported} />
-        <button className="pixel-btn" onClick={submit}>[SUBMIT]</button>
+        <button className="pixel-btn" onClick={submit}>SUBMIT</button>
       </div>
     </div>
   );
@@ -174,7 +174,7 @@ export function ChoiceBox({ prompt, options, onSubmit }) {
         disabled={selected < 0}
         onClick={() => onSubmit(selected)}
       >
-        [SUBMIT]
+        SUBMIT
       </button>
     </div>
   );

@@ -413,17 +413,20 @@ input:focus-visible {
   font-size: 11px;
   background: #fff;
   color: #111;
-  border: 0;
+  border: 3px solid #000;
   padding: 12px 14px;
-  border-radius: 2px;
+  border-radius: 10px;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 4px 0 #999;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -4px 0 rgba(107, 107, 107, 0.28);
+  filter: drop-shadow(3px 4px 0 #6b6b6b);
 }
 
 .pixel-btn:active {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 #999;
+  filter: drop-shadow(1px 2px 0 #6b6b6b);
 }
 
 .pixel-btn:disabled {
@@ -640,9 +643,9 @@ input:focus-visible {
 }
 
 .char-accessory.acc-watch {
-  top: 48%;
-  left: -10%;
-  width: 26%;
+  top: 49%;
+  left: 86%;
+  width: 11%;
 }
 
 .char-accessory.acc-pipe {
@@ -846,6 +849,28 @@ input:focus-visible {
   height: 100%;
   object-fit: cover;
   image-rendering: pixelated;
+}
+
+.classroom-char {
+  position: absolute;
+  left: 4%;
+  bottom: 12%;
+  z-index: 1;
+}
+
+.classroom-answer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40%;
+  z-index: 2;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: clamp(20px, 6vw, 26px);
+  letter-spacing: 1px;
+  color: var(--orange);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
 
 /* ---------- Swirl transition ---------- */

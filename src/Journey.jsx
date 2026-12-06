@@ -22,6 +22,11 @@ import equippedPipe from "./assets/accessories-equipped/pipe.png";
 import equippedChef from "./assets/accessories-equipped/chef.png";
 import equippedGlasses from "./assets/accessories-equipped/glasses.png";
 import equippedShades from "./assets/accessories-equipped/shades.png";
+import equippedRocket from "./assets/accessories-equipped/rocket.png";
+import confirmDetective from "./assets/accessories-confirm/detective.png";
+import confirmCowboy from "./assets/accessories-confirm/cowboy.png";
+import confirmChef from "./assets/accessories-confirm/chef.png";
+import confirmRocket from "./assets/accessories-confirm/rocket.png";
 import { useTypewriter, DialogueBox, InputBox, ChoiceBox, RainOverlay, useSpeechToText, MicButton } from "./ui";
 import { logResponse } from "./sheets";
 
@@ -38,8 +43,8 @@ const ACCESSORY_IMAGES = {
 };
 
 // Bespoke "equipped" illustrations for the Character Choice preview — only
-// accessories with a distinct held/worn pose get one; watch and rocket keep
-// the plain icon-overlay look from BlankClawd.
+// accessories with a distinct held/worn pose get one; watch keeps the plain
+// icon-overlay look from BlankClawd.
 const EQUIPPED_IMAGES = {
   conductor: equippedConductor,
   cowboy: equippedCowboy,
@@ -48,6 +53,16 @@ const EQUIPPED_IMAGES = {
   chef: equippedChef,
   glasses: equippedGlasses,
   shades: equippedShades,
+  rocket: equippedRocket,
+};
+
+// Bespoke illustrations for the "I'm ready, are you?" confirm screen —
+// everything else falls back to the plain icon-overlay BlankClawd.
+const CONFIRM_IMAGES = {
+  fedora: confirmDetective,
+  cowboy: confirmCowboy,
+  chef: confirmChef,
+  rocket: confirmRocket,
 };
 
 const CORRECT_CODE = "1234";
@@ -80,6 +95,7 @@ const CLASSROOM_BEATS = [
   {
     type: "dialogue",
     text: "Here's how AI would've solved it: it breaks the word into familiar chunks it already knows, then predicts what comes next, piece by piece.",
+    answer: "SU - NSHINE",
   },
   { type: "input", placeholder: "What did you learn from that?" },
   {
@@ -95,9 +111,9 @@ function AccessoryIcon({ id }) {
   return <img className="acc-img" src={src} alt="" draggable={false} />;
 }
 
-function BlankClawd({ accessory, size = 180 }) {
+function BlankClawd({ accessory, size = 180, className = "" }) {
   return (
-    <div className="blank-clawd" style={{ width: size }}>
+    <div className={`blank-clawd${className ? ` ${className}` : ""}`} style={{ width: size }}>
       <img className="bc-body-img" src={clawdBlankImage} alt="" draggable={false} />
       {accessory && (
         <div className={`char-accessory acc-${accessory}`}>
@@ -162,17 +178,22 @@ function CharacterChoiceScene({ accessory, onPickAccessory, onContinue }) {
         ))}
       </div>
       <button className="pixel-btn continue-btn" onClick={onContinue}>
-        [CONTINUE]
+        CONTINUE
       </button>
     </section>
   );
 }
 
 function CharacterConfirmScene({ accessory, onYes, onNo }) {
+  const confirmSrc = CONFIRM_IMAGES[accessory];
   return (
     <section className="screen confirm-scene">
       <div className="choice-stage">
-        <BlankClawd accessory={accessory} size={200} />
+        {confirmSrc ? (
+          <img className="equipped-portrait" src={confirmSrc} alt="" draggable={false} />
+        ) : (
+          <BlankClawd accessory={accessory} size={200} />
+        )}
       </div>
       <div className="box yesno-box">
         <p>I'm ready, are you?</p>
@@ -219,7 +240,7 @@ function ShowTicketScene({ onCorrect }) {
             }}
           />
           <MicButton listening={listening} onClick={toggle} supported={supported} />
-          <button className="pixel-btn" onClick={submit}>[SUBMIT]</button>
+          <button className="pixel-btn" onClick={submit}>SUBMIT</button>
         </div>
       </div>
       {error && <p className="code-error">That's not it &mdash; try again.</p>}
@@ -280,7 +301,7 @@ function SwirlTransition({ onDone }) {
   );
 }
 
-function ClassroomScene({ onDone }) {
+function ClassroomScene({ accessory, onDone }) {
   const [beat, setBeat] = useState(0);
   const current = CLASSROOM_BEATS[beat];
   const advance = () => setBeat((b) => b + 1);
@@ -316,6 +337,8 @@ function ClassroomScene({ onDone }) {
   return (
     <section className="screen classroom-scene">
       <img className="classroom-bg" src={classroomBg} alt="" draggable={false} />
+      <BlankClawd accessory={accessory} size={190} className="classroom-char" />
+      {current.answer && <p className="classroom-answer">{current.answer}</p>}
       <div className="ui-layer">{overlay}</div>
     </section>
   );
@@ -382,7 +405,9 @@ export default function Journey({ skipCustomization, onRestart }) {
         <CityScene accessory={accessory} onDone={() => setStage("swirl")} />
       )}
       {stage === "swirl" && <SwirlTransition onDone={() => setStage("classroom")} />}
-      {stage === "classroom" && <ClassroomScene onDone={() => setStage("end")} />}
+      {stage === "classroom" && (
+        <ClassroomScene accessory={accessory} onDone={() => setStage("end")} />
+      )}
       {stage === "end" && <ThankYouScene accessory={accessory} onRestart={onRestart} />}
     </>
   );
