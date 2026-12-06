@@ -124,6 +124,26 @@ function BlankClawd({ accessory, size = 180, className = "" }) {
   );
 }
 
+// Shows the bespoke equipped illustration when one exists for the chosen
+// accessory (so the detective/cowboy/chef/astronaut/etc. looks stay the
+// same from Character Choice all the way through to Thank You), otherwise
+// falls back to the plain blank-body + icon overlay.
+function AvatarDisplay({ accessory, size = 180, className = "" }) {
+  const equippedSrc = EQUIPPED_IMAGES[accessory];
+  if (equippedSrc) {
+    return (
+      <img
+        className={`equipped-portrait${className ? ` ${className}` : ""}`}
+        src={equippedSrc}
+        alt=""
+        draggable={false}
+        style={{ width: size }}
+      />
+    );
+  }
+  return <BlankClawd accessory={accessory} size={size} className={className} />;
+}
+
 function QuartersScene({ onPick }) {
   const [introVisible, setIntroVisible] = useState(true);
   useEffect(() => {
@@ -275,7 +295,7 @@ function CityScene({ accessory, onDone }) {
     <section className="screen city-scene">
       <img className="city-bg" src={cityBg} alt="" draggable={false} />
       <div className="city-char-stage">
-        <BlankClawd accessory={accessory} size={150} />
+        <AvatarDisplay accessory={accessory} size={150} />
         <img className="pedestal-img" src={pedestalImage} alt="" draggable={false} />
       </div>
       <div className="ui-layer">
@@ -337,7 +357,7 @@ function ClassroomScene({ accessory, onDone }) {
   return (
     <section className="screen classroom-scene">
       <img className="classroom-bg" src={classroomBg} alt="" draggable={false} />
-      <BlankClawd accessory={accessory} size={190} className="classroom-char" />
+      <AvatarDisplay accessory={accessory} size={190} className="classroom-char" />
       {current.answer && <p className="classroom-answer">{current.answer}</p>}
       <div className="ui-layer">{overlay}</div>
     </section>
@@ -360,7 +380,7 @@ function ThankYouScene({ accessory, onRestart }) {
   return (
     <section className="screen end-scene" onClick={() => !done && skip()}>
       <RainOverlay count={30} />
-      <BlankClawd accessory={accessory} size={140} />
+      <AvatarDisplay accessory={accessory} size={140} />
       <p className="end-text">{display}</p>
       {done && idx === lines.length - 1 && (
         <button className="btn-start play-again-btn" onClick={onRestart}>
