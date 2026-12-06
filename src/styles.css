@@ -553,26 +553,6 @@ input:focus-visible {
   cursor: pointer;
 }
 
-.hotspot-glow {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 184, 77, 0.45) 0%, rgba(255, 184, 77, 0) 70%);
-  animation: glow-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes glow-pulse {
-  0%,
-  100% {
-    opacity: 0.5;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-}
-
 .intro-note {
   position: absolute;
   left: 50%;

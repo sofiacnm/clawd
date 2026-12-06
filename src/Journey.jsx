@@ -27,6 +27,11 @@ import confirmDetective from "./assets/accessories-confirm/detective.png";
 import confirmCowboy from "./assets/accessories-confirm/cowboy.png";
 import confirmChef from "./assets/accessories-confirm/chef.png";
 import confirmRocket from "./assets/accessories-confirm/rocket.png";
+import stillDetective from "./assets/accessories-still/detective.png";
+import stillConductor from "./assets/accessories-still/conductor.png";
+import stillChef from "./assets/accessories-still/chef.png";
+import thankYouDetective from "./assets/accessories-thankyou/detective.png";
+import thankYouConductor from "./assets/accessories-thankyou/conductor.png";
 import { useTypewriter, DialogueBox, InputBox, ChoiceBox, RainOverlay, useSpeechToText, MicButton } from "./ui";
 import { logResponse } from "./sheets";
 
@@ -63,6 +68,23 @@ const CONFIRM_IMAGES = {
   cowboy: confirmCowboy,
   chef: confirmChef,
   rocket: confirmRocket,
+};
+
+// City and Classroom use a calmer "still" pose rather than the Choice
+// screen's action pose — only fedora/conductor/chef have a distinct one.
+const STILL_IMAGES = {
+  ...EQUIPPED_IMAGES,
+  fedora: stillDetective,
+  conductor: stillConductor,
+  chef: stillChef,
+};
+
+// Thank You has its own send-off pose for fedora/conductor; everything
+// else keeps the same still pose used on City/Classroom.
+const THANKYOU_IMAGES = {
+  ...STILL_IMAGES,
+  fedora: thankYouDetective,
+  conductor: thankYouConductor,
 };
 
 const CORRECT_CODE = "1234";
@@ -124,17 +146,17 @@ function BlankClawd({ accessory, size = 180, className = "" }) {
   );
 }
 
-// Shows the bespoke equipped illustration when one exists for the chosen
-// accessory (so the detective/cowboy/chef/astronaut/etc. looks stay the
-// same from Character Choice all the way through to Thank You), otherwise
-// falls back to the plain blank-body + icon overlay.
-function AvatarDisplay({ accessory, size = 180, className = "" }) {
-  const equippedSrc = EQUIPPED_IMAGES[accessory];
-  if (equippedSrc) {
+// Shows the bespoke illustration for the chosen accessory from the given
+// pose map (so the detective/cowboy/chef/astronaut/etc. looks stay
+// consistent within a screen), otherwise falls back to the plain
+// blank-body + icon overlay.
+function AvatarDisplay({ accessory, size = 180, className = "", images = EQUIPPED_IMAGES }) {
+  const src = images[accessory];
+  if (src) {
     return (
       <img
         className={`equipped-portrait${className ? ` ${className}` : ""}`}
-        src={equippedSrc}
+        src={src}
         alt=""
         draggable={false}
         style={{ width: size }}
@@ -249,9 +271,7 @@ function QuartersScene({ onPick }) {
               style={{ left: `${h.x}%`, top: `${h.y}%`, width: `${h.w}%`, height: `${h.h}%` }}
               onClick={() => onPick(h.id)}
               aria-label={h.id}
-            >
-              <span className="hotspot-glow" />
-            </button>
+            />
           ))}
         </div>
         {hintVisible && <div className="drag-hint">&#8596; DRAG TO LOOK AROUND</div>}
@@ -384,7 +404,7 @@ function CityScene({ accessory, onDone }) {
     <section className="screen city-scene">
       <img className="city-bg" src={cityBg} alt="" draggable={false} />
       <div className="city-char-stage">
-        <AvatarDisplay accessory={accessory} size={150} />
+        <AvatarDisplay accessory={accessory} size={150} images={STILL_IMAGES} />
         <img className="pedestal-img" src={pedestalImage} alt="" draggable={false} />
       </div>
       <div className="ui-layer">
@@ -446,7 +466,7 @@ function ClassroomScene({ accessory, onDone }) {
   return (
     <section className="screen classroom-scene">
       <img className="classroom-bg" src={classroomBg} alt="" draggable={false} />
-      <AvatarDisplay accessory={accessory} size={190} className="classroom-char" />
+      <AvatarDisplay accessory={accessory} size={190} className="classroom-char" images={STILL_IMAGES} />
       {current.answer && <p className="classroom-answer">{current.answer}</p>}
       <div className="ui-layer">{overlay}</div>
     </section>
@@ -469,7 +489,7 @@ function ThankYouScene({ accessory, onRestart }) {
   return (
     <section className="screen end-scene" onClick={() => !done && skip()}>
       <RainOverlay count={30} />
-      <AvatarDisplay accessory={accessory} size={140} />
+      <AvatarDisplay accessory={accessory} size={140} images={THANKYOU_IMAGES} />
       <p className="end-text">{display}</p>
       {done && idx === lines.length - 1 && (
         <button className="btn-start play-again-btn" onClick={onRestart}>
