@@ -277,6 +277,7 @@ input:focus-visible {
 }
 
 .box {
+  position: relative;
   pointer-events: auto;
   width: min(92vw, 560px);
   background: rgba(0, 0, 0, 0.88);
@@ -284,6 +285,37 @@ input:focus-visible {
   border-radius: 4px;
   padding: 18px 20px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+}
+
+.back-btn {
+  position: absolute;
+  left: 20px;
+  bottom: 16px;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  color: var(--orange);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  animation: nudge-left 1s ease-in-out infinite;
+  z-index: 3;
+}
+
+.back-btn-glyph {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+@keyframes nudge-left {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-4px);
+  }
 }
 
 .dialogue-box {
@@ -661,11 +693,20 @@ input:focus-visible {
   padding: 24px;
 }
 
+.choice-scene {
+  justify-content: flex-start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 48px 8px 32px;
+}
+
 .choice-stage {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   height: 28vh;
+  min-height: 160px;
 }
 
 .equipped-portrait {
@@ -681,7 +722,9 @@ input:focus-visible {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  width: min(84vw, 320px);
+  width: 100%;
+  max-width: 420px;
+  flex-shrink: 0;
 }
 
 .accessory-tile {
@@ -768,6 +811,13 @@ input:focus-visible {
   margin: 0;
 }
 
+.mic-error {
+  color: #ff8a7a;
+  font-family: var(--font-body);
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+
 /* ---------- Portal door ---------- */
 .portal-scene {
   background: #000;
@@ -801,13 +851,33 @@ input:focus-visible {
   overflow: hidden;
 }
 
-.city-bg {
+.city-viewport {
   position: absolute;
   inset: 0;
-  width: 100%;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+
+.city-viewport:active {
+  cursor: grabbing;
+}
+
+.city-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
   height: 100%;
-  object-fit: cover;
+  will-change: transform;
+}
+
+.city-bg {
+  display: block;
+  height: 100%;
+  width: auto;
   image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
 }
 
 .city-char-stage {
@@ -840,11 +910,20 @@ input:focus-visible {
   image-rendering: pixelated;
 }
 
+.classroom-ui-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(92vw, 560px);
+}
+
 .classroom-char {
-  position: absolute;
-  left: 4%;
-  bottom: 12%;
-  z-index: 1;
+  position: relative;
+  align-self: flex-end;
+  margin-right: 4%;
+  z-index: 2;
+  pointer-events: none;
+  animation: none;
 }
 
 .classroom-answer {

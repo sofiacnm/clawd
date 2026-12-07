@@ -189,10 +189,12 @@ function InviteScreen({ onStart }) {
 
 function WorldScreen({ onRestart, onFinishTrain }) {
   const [cur, setCur] = useState(0);
+  const [history, setHistory] = useState([]);
   const [fading, setFading] = useState(false);
   const step = steps[cur];
 
   const goTo = (i) => {
+    setHistory((h) => [...h, cur]);
     if (steps[i].transition) {
       setFading(true);
       setTimeout(() => {
@@ -204,6 +206,14 @@ function WorldScreen({ onRestart, onFinishTrain }) {
     }
   };
   const advance = () => goTo(cur + 1);
+  const goBack = () => {
+    setHistory((h) => {
+      if (h.length === 0) return h;
+      setCur(h[h.length - 1]);
+      return h.slice(0, -1);
+    });
+  };
+  const back = history.length > 0 ? goBack : undefined;
 
   let overlay = null;
   if (step.type === "dialogue") {
@@ -211,6 +221,7 @@ function WorldScreen({ onRestart, onFinishTrain }) {
       <DialogueBox
         key={cur}
         text={step.text}
+        onBack={back}
         onAdvance={() => {
           if (cur === IDX.THANK_YOU_1) goTo(IDX.CHOICE);
           else if (cur === IDX.THANK_YOU_2) goTo(IDX.YESNO);
@@ -224,6 +235,7 @@ function WorldScreen({ onRestart, onFinishTrain }) {
         key={cur}
         text={step.text}
         placeholder={step.placeholder}
+        onBack={back}
         onSubmit={(value) => {
           if (cur === IDX.GUESS_INPUT) {
             logResponse("guess", value);
@@ -241,6 +253,7 @@ function WorldScreen({ onRestart, onFinishTrain }) {
         key={cur}
         prompt={step.prompt}
         options={step.options}
+        onBack={back}
         onSubmit={(i) => {
           if (i === OTHER_OPTION_INDEX) goTo(IDX.OTHER_INPUT);
           else {
@@ -255,6 +268,7 @@ function WorldScreen({ onRestart, onFinishTrain }) {
       <YesNoBox
         key={cur}
         text={step.text}
+        onBack={back}
         onYes={() => onFinishTrain(false)}
         onNo={() => onFinishTrain(true)}
       />
@@ -264,7 +278,7 @@ function WorldScreen({ onRestart, onFinishTrain }) {
   return (
     <section className="screen world-screen">
       {step.type === "portrait" ? (
-        <PortraitBeat key={cur} image={step.image} text={step.text} onAdvance={advance} />
+        <PortraitBeat key={cur} image={step.image} text={step.text} onAdvance={advance} onBack={back} />
       ) : (
         <>
           <PannableScene sceneName={step.scene} charPose={step.char} />
@@ -277,7 +291,7 @@ function WorldScreen({ onRestart, onFinishTrain }) {
   );
 }
 
-function PortraitBeat({ image, text, onAdvance }) {
+function PortraitBeat({ image, text, onAdvance, onBack }) {
   const [display, done, skip] = useTypewriter(text);
   return (
     <div
@@ -287,6 +301,19 @@ function PortraitBeat({ image, text, onAdvance }) {
     >
       <div className="ui-layer">
         <div className="box dialogue-box">
+          {onBack && (
+            <button
+              type="button"
+              className="back-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                onBack();
+              }}
+              aria-label="Go back"
+            >
+              <span className="back-btn-glyph">&#9658;</span>
+            </button>
+          )}
           <p>{display}</p>
           <div className="advance-indicator">&#9658;</div>
         </div>

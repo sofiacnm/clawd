@@ -32,7 +32,7 @@ import stillConductor from "./assets/accessories-still/conductor.png";
 import stillChef from "./assets/accessories-still/chef.png";
 import thankYouDetective from "./assets/accessories-thankyou/detective.png";
 import thankYouConductor from "./assets/accessories-thankyou/conductor.png";
-import { useTypewriter, DialogueBox, InputBox, ChoiceBox, RainOverlay, useSpeechToText, MicButton } from "./ui";
+import { useTypewriter, DialogueBox, InputBox, ChoiceBox, YesNoBox, RainOverlay, useSpeechToText, MicButton } from "./ui";
 import { logResponse } from "./sheets";
 
 const ACCESSORY_IMAGES = {
@@ -87,13 +87,33 @@ const THANKYOU_IMAGES = {
   conductor: thankYouConductor,
 };
 
+// How far each accessory's own art sits above the bottom edge of its source
+// image, measured in px at the 190px render size the classroom uses. These
+// PNGs carry wildly different amounts of invisible transparent padding below
+// the actual feet, so a single fixed margin can't make every pose sit flush
+// on the text box — each needs its own pull-up.
+const CLASSROOM_CHAR_MARGIN = {
+  conductor: -8,
+  fedora: -5.5,
+  chef: -3,
+  cowboy: -25,
+  rocket: -14.5,
+  glasses: -31,
+  shades: -28.5,
+  pipe: -25,
+  watch: -2.5,
+};
+
 const CORRECT_CODE = "1234";
 
+// x/y/w/h are the click regions, in percent of the background image.
+// fedora is corrected here — it used to sit over the train window instead of
+// the hat hanging next to the conductor cap.
 const HOTSPOTS = [
   { id: "watch", x: 6, y: 50, w: 7, h: 10 },
   { id: "glasses", x: 15, y: 53, w: 7, h: 8 },
   { id: "conductor", x: 31, y: 24, w: 9, h: 14 },
-  { id: "fedora", x: 40, y: 30, w: 9, h: 14 },
+  { id: "fedora", x: 34.7, y: 28, w: 10.9, h: 15.6 },
   { id: "rocket", x: 69, y: 30, w: 8, h: 14 },
   { id: "pipe", x: 48, y: 52, w: 10, h: 9 },
 ];
@@ -133,9 +153,9 @@ function AccessoryIcon({ id }) {
   return <img className="acc-img" src={src} alt="" draggable={false} />;
 }
 
-function BlankClawd({ accessory, size = 180, className = "" }) {
+function BlankClawd({ accessory, size = 180, className = "", style }) {
   return (
-    <div className={`blank-clawd${className ? ` ${className}` : ""}`} style={{ width: size }}>
+    <div className={`blank-clawd${className ? ` ${className}` : ""}`} style={{ width: size, ...style }}>
       <img className="bc-body-img" src={clawdBlankImage} alt="" draggable={false} />
       {accessory && (
         <div className={`char-accessory acc-${accessory}`}>
@@ -150,7 +170,7 @@ function BlankClawd({ accessory, size = 180, className = "" }) {
 // pose map (so the detective/cowboy/chef/astronaut/etc. looks stay
 // consistent within a screen), otherwise falls back to the plain
 // blank-body + icon overlay.
-function AvatarDisplay({ accessory, size = 180, className = "", images = EQUIPPED_IMAGES }) {
+function AvatarDisplay({ accessory, size = 180, className = "", images = EQUIPPED_IMAGES, style }) {
   const src = images[accessory];
   if (src) {
     return (
@@ -159,11 +179,11 @@ function AvatarDisplay({ accessory, size = 180, className = "", images = EQUIPPE
         src={src}
         alt=""
         draggable={false}
-        style={{ width: size }}
+        style={{ width: size, ...style }}
       />
     );
   }
-  return <BlankClawd accessory={accessory} size={size} className={className} />;
+  return <BlankClawd accessory={accessory} size={size} className={className} style={style} />;
 }
 
 function QuartersScene({ onPick }) {
@@ -339,7 +359,7 @@ function ShowTicketScene({ onCorrect }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState(false);
   const inputRef = useRef(null);
-  const { listening, toggle, supported } = useSpeechToText(setValue);
+  const { listening, toggle, supported, error: micError } = useSpeechToText(setValue);
 
   const submit = () => {
     if (value.trim() === CORRECT_CODE) {
@@ -373,6 +393,7 @@ function ShowTicketScene({ onCorrect }) {
         </div>
       </div>
       {error && <p className="code-error">That's not it &mdash; try again.</p>}
+      {micError && <p className="mic-error">{micError}</p>}
     </section>
   );
 }
@@ -397,20 +418,113 @@ function PortalScene({ onDone }) {
   );
 }
 
-function CityScene({ accessory, onDone }) {
+function CityScene({ accessory, onDone, onBack }) {
   const lines = ["Welcome to the black box.", "I'd recommend starting in Token World."];
   const [beat, setBeat] = useState(0);
+  const [hintVisible, setHintVisible] = useState(true);
+  const viewportRef = useRef(null);
+  const layerRef = useRef(null);
+  const bgRef = useRef(null);
+  const panRef = useRef(0);
+  const minPanRef = useRef(0);
+  const dragRef = useRef(null);
+  const back = beat > 0 ? () => setBeat(beat - 1) : onBack;
+
+  const applyTransform = () => {
+    if (layerRef.current) {
+      layerRef.current.style.transform = `translateX(${panRef.current}px)`;
+    }
+  };
+
+  // Centers the view on the middle of the city on load — dragging either
+  // direction reveals the rest of the panorama, same pattern as QuartersScene.
+  const centerView = () => {
+    const vp = viewportRef.current;
+    const bg = bgRef.current;
+    if (!vp || !bg || !bg.offsetWidth) return;
+    const vw = vp.clientWidth;
+    const bw = bg.offsetWidth;
+    minPanRef.current = Math.min(0, vw - bw);
+    panRef.current = Math.min(0, Math.max(minPanRef.current, (vw - bw) / 2));
+    applyTransform();
+  };
+
+  const clampPan = () => {
+    const vp = viewportRef.current;
+    const bg = bgRef.current;
+    if (!vp || !bg || !bg.offsetWidth) return;
+    minPanRef.current = Math.min(0, vp.clientWidth - bg.offsetWidth);
+    panRef.current = Math.min(0, Math.max(minPanRef.current, panRef.current));
+    applyTransform();
+  };
+
+  useEffect(() => {
+    centerView();
+    window.addEventListener("resize", clampPan);
+    return () => window.removeEventListener("resize", clampPan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Only claims the pointer once the drag has moved a few pixels, so a tap
+  // on the dialogue box still advances instead of being swallowed as a pan.
+  const DRAG_THRESHOLD = 6;
+
+  const onPointerDown = (e) => {
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startPan: panRef.current,
+      dragging: false,
+    };
+  };
+  const onPointerMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.dragging) {
+      if (Math.abs(dx) < DRAG_THRESHOLD) return;
+      drag.dragging = true;
+      viewportRef.current.setPointerCapture(drag.pointerId);
+      setHintVisible(false);
+    }
+    panRef.current = Math.min(0, Math.max(minPanRef.current, drag.startPan + dx));
+    applyTransform();
+  };
+  const endDrag = () => {
+    dragRef.current = null;
+  };
+
   return (
     <section className="screen city-scene">
-      <img className="city-bg" src={cityBg} alt="" draggable={false} />
-      <div className="city-char-stage">
-        <AvatarDisplay accessory={accessory} size={150} images={STILL_IMAGES} />
-        <img className="pedestal-img" src={pedestalImage} alt="" draggable={false} />
+      <div
+        className="city-viewport"
+        ref={viewportRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <div className="city-layer" ref={layerRef}>
+          <img
+            ref={bgRef}
+            className="city-bg"
+            src={cityBg}
+            alt=""
+            draggable={false}
+            onLoad={centerView}
+          />
+          <div className="city-char-stage">
+            <AvatarDisplay accessory={accessory} size={150} images={STILL_IMAGES} />
+            <img className="pedestal-img" src={pedestalImage} alt="" draggable={false} />
+          </div>
+        </div>
+        {hintVisible && <div className="drag-hint">&#8596; DRAG TO LOOK AROUND</div>}
       </div>
       <div className="ui-layer">
         <DialogueBox
           key={beat}
           text={lines[beat]}
+          onBack={back}
           onAdvance={() => (beat < lines.length - 1 ? setBeat(beat + 1) : onDone())}
         />
       </div>
@@ -430,19 +544,38 @@ function SwirlTransition({ onDone }) {
   );
 }
 
-function ClassroomScene({ accessory, onDone }) {
+function ClassroomScene({ accessory, onDone, onBack }) {
   const [beat, setBeat] = useState(0);
+  const [otherAnswer, setOtherAnswer] = useState(false);
   const current = CLASSROOM_BEATS[beat];
   const advance = () => setBeat((b) => b + 1);
+  const back = otherAnswer
+    ? () => setOtherAnswer(false)
+    : beat > 0
+    ? () => setBeat((b) => b - 1)
+    : onBack;
 
   let overlay = null;
-  if (current.type === "dialogue") {
-    overlay = <DialogueBox key={beat} text={current.text} onAdvance={advance} />;
+  if (otherAnswer) {
+    overlay = (
+      <InputBox
+        key="quiz-other"
+        placeholder="Type your answer..."
+        onBack={back}
+        onSubmit={(value) => {
+          logResponse("classroom_quiz_other", value);
+          onDone();
+        }}
+      />
+    );
+  } else if (current.type === "dialogue") {
+    overlay = <DialogueBox key={beat} text={current.text} onBack={back} onAdvance={advance} />;
   } else if (current.type === "input") {
     overlay = (
       <InputBox
         key={beat}
         placeholder={current.placeholder}
+        onBack={back}
         onSubmit={(value) => {
           logResponse("classroom_learned", value);
           advance();
@@ -455,9 +588,14 @@ function ClassroomScene({ accessory, onDone }) {
         key={beat}
         prompt={current.prompt}
         options={current.options}
+        onBack={back}
         onSubmit={(i) => {
-          logResponse("classroom_quiz", current.options[i]);
-          onDone();
+          if (current.options[i] === "Other") {
+            setOtherAnswer(true);
+          } else {
+            logResponse("classroom_quiz", current.options[i]);
+            onDone();
+          }
         }}
       />
     );
@@ -466,14 +604,24 @@ function ClassroomScene({ accessory, onDone }) {
   return (
     <section className="screen classroom-scene">
       <img className="classroom-bg" src={classroomBg} alt="" draggable={false} />
-      <AvatarDisplay accessory={accessory} size={190} className="classroom-char" images={STILL_IMAGES} />
       {current.answer && <p className="classroom-answer">{current.answer}</p>}
-      <div className="ui-layer">{overlay}</div>
+      <div className="ui-layer">
+        <div className="classroom-ui-stack">
+          <AvatarDisplay
+            accessory={accessory}
+            size={190}
+            className="classroom-char"
+            images={STILL_IMAGES}
+            style={{ marginBottom: `${CLASSROOM_CHAR_MARGIN[accessory] ?? -8}px` }}
+          />
+          {overlay}
+        </div>
+      </div>
     </section>
   );
 }
 
-function ThankYouScene({ accessory, onRestart }) {
+function ThankYouScene({ accessory, onNextGame }) {
   const lines = ["Thanks!", "See you next time."];
   const [idx, setIdx] = useState(0);
   const [display, done, skip] = useTypewriter(lines[idx]);
@@ -492,10 +640,32 @@ function ThankYouScene({ accessory, onRestart }) {
       <AvatarDisplay accessory={accessory} size={140} images={THANKYOU_IMAGES} />
       <p className="end-text">{display}</p>
       {done && idx === lines.length - 1 && (
-        <button className="btn-start play-again-btn" onClick={onRestart}>
-          Play Again
+        <button className="btn-start play-again-btn" onClick={onNextGame}>
+          Next Game
         </button>
       )}
+    </section>
+  );
+}
+
+// Placeholder for the next game, not built yet — reuses City's look (same
+// background + pedestal) but with a yes/no prompt; either answer restarts
+// from the invite screen since there's nowhere else to send the player.
+function NextGameScene({ accessory, onRestart }) {
+  return (
+    <section className="screen city-scene">
+      <img className="city-bg" src={cityBg} alt="" draggable={false} />
+      <div className="city-char-stage">
+        <AvatarDisplay accessory={accessory} size={150} images={STILL_IMAGES} />
+        <img className="pedestal-img" src={pedestalImage} alt="" draggable={false} />
+      </div>
+      <div className="ui-layer">
+        <YesNoBox
+          text="I'd recommend going to the safety zone next"
+          onYes={onRestart}
+          onNo={onRestart}
+        />
+      </div>
     </section>
   );
 }
@@ -503,6 +673,25 @@ function ThankYouScene({ accessory, onRestart }) {
 export default function Journey({ skipCustomization, onRestart }) {
   const [stage, setStage] = useState(skipCustomization ? "ticket" : "quarters");
   const [accessory, setAccessory] = useState(null);
+  const [stageHistory, setStageHistory] = useState([]);
+
+  // Moves forward to `next`; when `backTarget` is given, remembers it as
+  // where a later "back" press from `next` (or any auto-advancing scene
+  // after it, like Portal/Swirl) should return to.
+  const goToStage = (next, backTarget) => {
+    if (backTarget !== undefined) {
+      setStageHistory((h) => [...h, backTarget]);
+    }
+    setStage(next);
+  };
+  const goBackStage = () => {
+    setStageHistory((h) => {
+      if (h.length === 0) return h;
+      setStage(h[h.length - 1]);
+      return h.slice(0, -1);
+    });
+  };
+  const backStage = stageHistory.length > 0 ? goBackStage : undefined;
 
   return (
     <>
@@ -510,7 +699,7 @@ export default function Journey({ skipCustomization, onRestart }) {
         <QuartersScene
           onPick={(id) => {
             setAccessory(id);
-            setStage("choice");
+            goToStage("choice", "quarters");
           }}
         />
       )}
@@ -524,20 +713,23 @@ export default function Journey({ skipCustomization, onRestart }) {
       {stage === "confirm" && (
         <CharacterConfirmScene
           accessory={accessory}
-          onYes={() => setStage("ticket")}
+          onYes={() => goToStage("ticket", "confirm")}
           onNo={() => setStage("choice")}
         />
       )}
       {stage === "ticket" && <ShowTicketScene onCorrect={() => setStage("portal")} />}
-      {stage === "portal" && <PortalScene onDone={() => setStage("city")} />}
+      {stage === "portal" && <PortalScene onDone={() => goToStage("city", "ticket")} />}
       {stage === "city" && (
-        <CityScene accessory={accessory} onDone={() => setStage("swirl")} />
+        <CityScene accessory={accessory} onDone={() => setStage("swirl")} onBack={backStage} />
       )}
-      {stage === "swirl" && <SwirlTransition onDone={() => setStage("classroom")} />}
+      {stage === "swirl" && <SwirlTransition onDone={() => goToStage("classroom", "city")} />}
       {stage === "classroom" && (
-        <ClassroomScene accessory={accessory} onDone={() => setStage("end")} />
+        <ClassroomScene accessory={accessory} onDone={() => setStage("end")} onBack={backStage} />
       )}
-      {stage === "end" && <ThankYouScene accessory={accessory} onRestart={onRestart} />}
+      {stage === "end" && (
+        <ThankYouScene accessory={accessory} onNextGame={() => setStage("nextgame")} />
+      )}
+      {stage === "nextgame" && <NextGameScene accessory={accessory} onRestart={onRestart} />}
     </>
   );
 }

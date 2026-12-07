@@ -31,7 +31,24 @@ export function useTypewriter(text) {
   return [display, done, skip];
 }
 
-export function DialogueBox({ text, onAdvance }) {
+function BackButton({ onBack }) {
+  if (!onBack) return null;
+  return (
+    <button
+      type="button"
+      className="back-btn"
+      onClick={(e) => {
+        e.stopPropagation();
+        onBack();
+      }}
+      aria-label="Go back"
+    >
+      <span className="back-btn-glyph">&#9658;</span>
+    </button>
+  );
+}
+
+export function DialogueBox({ text, onAdvance, onBack }) {
   const [display, done, skip] = useTypewriter(text);
   return (
     <div
@@ -41,14 +58,23 @@ export function DialogueBox({ text, onAdvance }) {
         else onAdvance();
       }}
     >
+      <BackButton onBack={onBack} />
       <p>{display}</p>
       <div className="advance-indicator">&#9658;</div>
     </div>
   );
 }
 
+const MIC_ERROR_MESSAGES = {
+  "not-allowed": "Mic access blocked — allow microphone access in your browser and try again.",
+  "service-not-allowed": "Mic access blocked — allow microphone access in your browser and try again.",
+  "no-speech": "Didn't catch that — try speaking again.",
+  "audio-capture": "No microphone found.",
+};
+
 export function useSpeechToText(onTranscript) {
   const [listening, setListening] = useState(false);
+  const [error, setError] = useState(null);
   const recognitionRef = useRef(null);
   const supported =
     typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -59,6 +85,7 @@ export function useSpeechToText(onTranscript) {
       recognitionRef.current && recognitionRef.current.stop();
       return;
     }
+    setError(null);
     const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
     const recognition = new SpeechRecognitionImpl();
     recognition.lang = "en-US";
@@ -71,17 +98,24 @@ export function useSpeechToText(onTranscript) {
       onTranscript(transcript);
     };
     recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
+    recognition.onerror = (e) => {
+      setListening(false);
+      setError(MIC_ERROR_MESSAGES[e.error] || "Couldn't hear you — try typing instead.");
+    };
     recognitionRef.current = recognition;
-    recognition.start();
-    setListening(true);
+    try {
+      recognition.start();
+      setListening(true);
+    } catch {
+      setError("Couldn't start the mic — try typing instead.");
+    }
   };
 
   useEffect(() => {
     return () => recognitionRef.current && recognitionRef.current.stop();
   }, []);
 
-  return { listening, toggle, supported };
+  return { listening, toggle, supported, error };
 }
 
 export function MicButton({ listening, onClick, supported }) {
@@ -112,10 +146,10 @@ export function MicButton({ listening, onClick, supported }) {
   );
 }
 
-export function InputBox({ text, placeholder, onSubmit }) {
+export function InputBox({ text, placeholder, onSubmit, onBack }) {
   const [value, setValue] = useState("");
   const inputRef = useRef(null);
-  const { listening, toggle, supported } = useSpeechToText(setValue);
+  const { listening, toggle, supported, error: micError } = useSpeechToText(setValue);
 
   useEffect(() => {
     const t = setTimeout(() => inputRef.current && inputRef.current.focus(), 50);
@@ -132,6 +166,7 @@ export function InputBox({ text, placeholder, onSubmit }) {
 
   return (
     <div className="box input-box">
+      <BackButton onBack={onBack} />
       {text && <p className="input-prompt">{text}</p>}
       <div className="input-row">
         <input
@@ -148,14 +183,16 @@ export function InputBox({ text, placeholder, onSubmit }) {
         <MicButton listening={listening} onClick={toggle} supported={supported} />
         <button className="pixel-btn" onClick={submit}>SUBMIT</button>
       </div>
+      {micError && <p className="mic-error">{micError}</p>}
     </div>
   );
 }
 
-export function ChoiceBox({ prompt, options, onSubmit }) {
+export function ChoiceBox({ prompt, options, onSubmit, onBack }) {
   const [selected, setSelected] = useState(-1);
   return (
     <div className="box choice-box">
+      <BackButton onBack={onBack} />
       <p className="choice-prompt">{prompt}</p>
       <div className="choice-list">
         {options.map((opt, i) => (
@@ -180,9 +217,10 @@ export function ChoiceBox({ prompt, options, onSubmit }) {
   );
 }
 
-export function YesNoBox({ text, onYes, onNo }) {
+export function YesNoBox({ text, onYes, onNo, onBack }) {
   return (
     <div className="box yesno-box">
+      <BackButton onBack={onBack} />
       <p>{text}</p>
       <div className="yesno-buttons">
         <button className="btn-no" onClick={onNo}>NO</button>
