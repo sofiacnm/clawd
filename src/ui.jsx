@@ -146,7 +146,7 @@ export function MicButton({ listening, onClick, supported }) {
   );
 }
 
-export function InputBox({ text, placeholder, onSubmit, onBack }) {
+export function InputBox({ text, placeholder, onSubmit }) {
   const [value, setValue] = useState("");
   const inputRef = useRef(null);
   const { listening, toggle, supported, error: micError } = useSpeechToText(setValue);
@@ -166,7 +166,6 @@ export function InputBox({ text, placeholder, onSubmit, onBack }) {
 
   return (
     <div className="box input-box">
-      <BackButton onBack={onBack} />
       {text && <p className="input-prompt">{text}</p>}
       <div className="input-row">
         <input
@@ -188,11 +187,10 @@ export function InputBox({ text, placeholder, onSubmit, onBack }) {
   );
 }
 
-export function ChoiceBox({ prompt, options, onSubmit, onBack }) {
+export function ChoiceBox({ prompt, options, onSubmit }) {
   const [selected, setSelected] = useState(-1);
   return (
     <div className="box choice-box">
-      <BackButton onBack={onBack} />
       <p className="choice-prompt">{prompt}</p>
       <div className="choice-list">
         {options.map((opt, i) => (
@@ -217,10 +215,9 @@ export function ChoiceBox({ prompt, options, onSubmit, onBack }) {
   );
 }
 
-export function YesNoBox({ text, onYes, onNo, onBack }) {
+export function YesNoBox({ text, onYes, onNo }) {
   return (
     <div className="box yesno-box">
-      <BackButton onBack={onBack} />
       <p>{text}</p>
       <div className="yesno-buttons">
         <button className="btn-no" onClick={onNo}>NO</button>

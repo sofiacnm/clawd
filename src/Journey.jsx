@@ -61,9 +61,12 @@ const EQUIPPED_IMAGES = {
   rocket: equippedRocket,
 };
 
-// Bespoke illustrations for the "I'm ready, are you?" confirm screen —
-// everything else falls back to the plain icon-overlay BlankClawd.
+// "I'm ready, are you?" confirm screen reuses the Character Choice screen's
+// equipped art so the same avatar carries over; fedora/cowboy/chef/rocket
+// get their own send-off pose instead, and watch (no equipped art at all)
+// still falls back to the plain icon-overlay BlankClawd.
 const CONFIRM_IMAGES = {
+  ...EQUIPPED_IMAGES,
   fedora: confirmDetective,
   cowboy: confirmCowboy,
   chef: confirmChef,
@@ -561,7 +564,6 @@ function ClassroomScene({ accessory, onDone, onBack }) {
       <InputBox
         key="quiz-other"
         placeholder="Type your answer..."
-        onBack={back}
         onSubmit={(value) => {
           logResponse("classroom_quiz_other", value);
           onDone();
@@ -575,7 +577,6 @@ function ClassroomScene({ accessory, onDone, onBack }) {
       <InputBox
         key={beat}
         placeholder={current.placeholder}
-        onBack={back}
         onSubmit={(value) => {
           logResponse("classroom_learned", value);
           advance();
@@ -588,7 +589,6 @@ function ClassroomScene({ accessory, onDone, onBack }) {
         key={beat}
         prompt={current.prompt}
         options={current.options}
-        onBack={back}
         onSubmit={(i) => {
           if (current.options[i] === "Other") {
             setOtherAnswer(true);
@@ -649,15 +649,103 @@ function ThankYouScene({ accessory, onNextGame }) {
 }
 
 // Placeholder for the next game, not built yet — reuses City's look (same
-// background + pedestal) but with a yes/no prompt; either answer restarts
-// from the invite screen since there's nowhere else to send the player.
+// background + pedestal + drag-to-pan) but with a yes/no prompt; either
+// answer restarts from the invite screen since there's nowhere else to
+// send the player.
 function NextGameScene({ accessory, onRestart }) {
+  const [hintVisible, setHintVisible] = useState(true);
+  const viewportRef = useRef(null);
+  const layerRef = useRef(null);
+  const bgRef = useRef(null);
+  const panRef = useRef(0);
+  const minPanRef = useRef(0);
+  const dragRef = useRef(null);
+
+  const applyTransform = () => {
+    if (layerRef.current) {
+      layerRef.current.style.transform = `translateX(${panRef.current}px)`;
+    }
+  };
+
+  const centerView = () => {
+    const vp = viewportRef.current;
+    const bg = bgRef.current;
+    if (!vp || !bg || !bg.offsetWidth) return;
+    const vw = vp.clientWidth;
+    const bw = bg.offsetWidth;
+    minPanRef.current = Math.min(0, vw - bw);
+    panRef.current = Math.min(0, Math.max(minPanRef.current, (vw - bw) / 2));
+    applyTransform();
+  };
+
+  const clampPan = () => {
+    const vp = viewportRef.current;
+    const bg = bgRef.current;
+    if (!vp || !bg || !bg.offsetWidth) return;
+    minPanRef.current = Math.min(0, vp.clientWidth - bg.offsetWidth);
+    panRef.current = Math.min(0, Math.max(minPanRef.current, panRef.current));
+    applyTransform();
+  };
+
+  useEffect(() => {
+    centerView();
+    window.addEventListener("resize", clampPan);
+    return () => window.removeEventListener("resize", clampPan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const DRAG_THRESHOLD = 6;
+
+  const onPointerDown = (e) => {
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startPan: panRef.current,
+      dragging: false,
+    };
+  };
+  const onPointerMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.dragging) {
+      if (Math.abs(dx) < DRAG_THRESHOLD) return;
+      drag.dragging = true;
+      viewportRef.current.setPointerCapture(drag.pointerId);
+      setHintVisible(false);
+    }
+    panRef.current = Math.min(0, Math.max(minPanRef.current, drag.startPan + dx));
+    applyTransform();
+  };
+  const endDrag = () => {
+    dragRef.current = null;
+  };
+
   return (
     <section className="screen city-scene">
-      <img className="city-bg" src={cityBg} alt="" draggable={false} />
-      <div className="city-char-stage">
-        <AvatarDisplay accessory={accessory} size={150} images={STILL_IMAGES} />
-        <img className="pedestal-img" src={pedestalImage} alt="" draggable={false} />
+      <div
+        className="city-viewport"
+        ref={viewportRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <div className="city-layer" ref={layerRef}>
+          <img
+            ref={bgRef}
+            className="city-bg"
+            src={cityBg}
+            alt=""
+            draggable={false}
+            onLoad={centerView}
+          />
+          <div className="city-char-stage">
+            <AvatarDisplay accessory={accessory} size={150} images={STILL_IMAGES} />
+            <img className="pedestal-img" src={pedestalImage} alt="" draggable={false} />
+          </div>
+        </div>
+        {hintVisible && <div className="drag-hint">&#8596; DRAG TO LOOK AROUND</div>}
       </div>
       <div className="ui-layer">
         <YesNoBox

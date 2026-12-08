@@ -235,7 +235,6 @@ function WorldScreen({ onRestart, onFinishTrain }) {
         key={cur}
         text={step.text}
         placeholder={step.placeholder}
-        onBack={back}
         onSubmit={(value) => {
           if (cur === IDX.GUESS_INPUT) {
             logResponse("guess", value);
@@ -253,7 +252,6 @@ function WorldScreen({ onRestart, onFinishTrain }) {
         key={cur}
         prompt={step.prompt}
         options={step.options}
-        onBack={back}
         onSubmit={(i) => {
           if (i === OTHER_OPTION_INDEX) goTo(IDX.OTHER_INPUT);
           else {
@@ -268,7 +266,6 @@ function WorldScreen({ onRestart, onFinishTrain }) {
       <YesNoBox
         key={cur}
         text={step.text}
-        onBack={back}
         onYes={() => onFinishTrain(false)}
         onNo={() => onFinishTrain(true)}
       />
